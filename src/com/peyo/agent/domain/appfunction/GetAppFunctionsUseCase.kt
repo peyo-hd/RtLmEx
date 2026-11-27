@@ -48,6 +48,7 @@ data class GetAppFunctionsParams(
     val isEnabled: Boolean? = null,
     val isConnected: Boolean? = null,
     val includeInternalTools: Boolean = true,
+    val includeImageGeneration: Boolean = true,
     val progressiveToolDisclosure: Boolean = false,
 )
 
@@ -96,7 +97,7 @@ class GetAppFunctionsUseCase
                 return emptyList()
             }
             return agentInternalTools
-                .getInternalToolsMetadata()
+                .getInternalToolsMetadata(includeImageGeneration = params.includeImageGeneration)
                 .filter { (metadata, state) ->
                     val matchesPackage =
                         params.targetPackageNames == null ||

@@ -350,7 +350,9 @@ class AgentInternalTools
          * Generates a list of AppFunctionMetadata representing these internal tools so the LLM provider
          * can convert them to standard schemas.
          */
-        fun getInternalToolsMetadata(): List<Pair<AppFunctionMetadata, AppFunctionState>> {
+        fun getInternalToolsMetadata(
+            includeImageGeneration: Boolean = true,
+        ): List<Pair<AppFunctionMetadata, AppFunctionState>> {
             val latLngType =
                 AppFunctionObjectTypeMetadata(
                     properties =
@@ -422,7 +424,7 @@ class AgentInternalTools
 
             val generateImageTool =
                 AppFunctionMetadata(
-                    name = AppFunctionName(INTERNAL_TOOL_PACKAGE, "generateImage"),
+                    name = AppFunctionName(INTERNAL_TOOL_PACKAGE, GENERATE_IMAGE),
                     schema = null,
                     parameters =
                         listOf(
@@ -450,11 +452,22 @@ class AgentInternalTools
                 )
 
             @SuppressLint("RestrictedApi")
-            return listOf(
-                getCurrentLocationTool to AppFunctionState(functionName = getCurrentLocationTool.name, isEnabled = true),
-                geocodeAddressTool to AppFunctionState(functionName = geocodeAddressTool.name, isEnabled = true),
-                generateImageTool to AppFunctionState(functionName = generateImageTool.name, isEnabled = true),
-            )
+            return buildList {
+                add(
+                    getCurrentLocationTool to
+                        AppFunctionState(functionName = getCurrentLocationTool.name, isEnabled = true),
+                )
+                add(
+                    geocodeAddressTool to
+                        AppFunctionState(functionName = geocodeAddressTool.name, isEnabled = true),
+                )
+                if (includeImageGeneration) {
+                    add(
+                        generateImageTool to
+                            AppFunctionState(functionName = generateImageTool.name, isEnabled = true),
+                    )
+                }
+            }
         }
 
         /**
@@ -493,7 +506,7 @@ class AgentInternalTools
                         val location = geocodeAddress(address)
                         buildLatLngResult(function, location)
                     }
-                    "generateImage" -> {
+                    GENERATE_IMAGE -> {
                         val prompt =
                             parameters.getString("prompt")
                                 ?: throw IllegalArgumentException(
@@ -595,11 +608,18 @@ class AgentInternalTools
         companion object {
             const val INTERNAL_TOOL_PACKAGE = "com.example.appfunctions.agent.internal"
 
+            /** Internal tool for Gemini image generation. */
+            const val GENERATE_IMAGE = "generateImage"
+
             /** Progressive tool disclosure: read an app's instructions and function summaries. */
             const val EXPAND_TOOL_DESCRIPTION = "expand_tool_description"
 
             /** Progressive tool disclosure: load full function declarations from one app. */
             const val EXPAND_FUNCTION_DECLARATIONS = "expand_function_declarations"
+
+            /** Returns whether [function] is the internal image generation tool. */
+            fun isImageGenerationTool(function: AppFunctionMetadata): Boolean =
+                function.packageName == INTERNAL_TOOL_PACKAGE && function.id == GENERATE_IMAGE
 
             /** Returns whether [function] is one of the progressive tool disclosure tools. */
             fun isToolDiscoveryTool(function: AppFunctionMetadata): Boolean =

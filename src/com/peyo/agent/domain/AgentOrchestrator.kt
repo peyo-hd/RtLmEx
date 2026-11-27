@@ -18,9 +18,7 @@ package com.peyo.agent.domain
 import android.app.PendingIntent
 import android.util.Log
 import androidx.appfunctions.metadata.AppFunctionMetadata
-import com.peyo.agent.BuildConfig
 import com.peyo.agent.data.AgentInternalTools
-import com.peyo.agent.data.LlmProviderName
 import com.peyo.agent.data.SettingsRepository
 import com.peyo.agent.data.ToolDiscoveryTools
 import com.peyo.agent.data.db.entities.MessageAttachment
@@ -118,6 +116,8 @@ class AgentOrchestrator
                         null
                     }
 
+                val llmProvider = llmProviderFactory.getProvider(thread.llmModel.providerName)
+
                 // Messages targeting a single app skip progressive disclosure to avoid extra
                 // round trips; the target app's functions are sent in full.
                 val progressiveToolDisclosure =
@@ -130,6 +130,7 @@ class AgentOrchestrator
                             isEnabled = true,
                             isConnected = true,
                             includeInternalTools = true,
+                            includeImageGeneration = llmProvider.supportsImageGeneration,
                             progressiveToolDisclosure = progressiveToolDisclosure,
                         ),
                     ).first().values.flatten()
@@ -137,6 +138,7 @@ class AgentOrchestrator
                 runInteractionLoop(
                     message = message,
                     thread = thread,
+                    llmProvider = llmProvider,
                     tools = tools,
                     progressiveToolDisclosure = progressiveToolDisclosure,
                     initialInput = message.textContent,
@@ -160,13 +162,12 @@ class AgentOrchestrator
         private suspend fun runInteractionLoop(
             message: MessageEntity,
             thread: ThreadEntity,
+            llmProvider: LlmProvider,
             tools: List<AppFunctionMetadata>,
             progressiveToolDisclosure: Boolean,
             initialInput: String,
         ) {
-            val provider = thread.llmModel.providerName
             val modelName = thread.llmModel.modelName
-            val llmProvider = llmProviderFactory.getProvider(provider)
             val serviceTier = settingsRepository.serviceTier.first()
 
             var previousInteractionId = thread.latestInteractionId
@@ -202,6 +203,7 @@ class AgentOrchestrator
                             message,
                             activeTools,
                             progressiveToolDisclosure,
+                            llmProvider.supportsImageGeneration,
                             capturedAttachments,
                         )
                 ) {
@@ -251,6 +253,7 @@ class AgentOrchestrator
             message: MessageEntity,
             activeTools: MutableList<AppFunctionMetadata>,
             progressiveToolDisclosure: Boolean,
+            supportsImageGeneration: Boolean,
             capturedAttachments: MutableList<MessageAttachment>,
         ): HandleResult {
             return when (response) {
@@ -279,6 +282,7 @@ class AgentOrchestrator
                                     toolCalls,
                                     activeTools,
                                     progressiveToolDisclosure,
+                                    supportsImageGeneration,
                                     message,
                                     capturedAttachments,
                                 )
@@ -348,6 +352,7 @@ class AgentOrchestrator
             toolCalls: List<LlmResponsePart>,
             activeTools: MutableList<AppFunctionMetadata>,
             progressiveToolDisclosure: Boolean,
+            supportsImageGeneration: Boolean,
             message: MessageEntity,
             capturedAttachments: MutableList<MessageAttachment>,
         ): ExecuteToolCallsResult {
@@ -365,7 +370,12 @@ class AgentOrchestrator
                                 ToolOutput(
                                     functionId = part.name,
                                     callId = part.callId,
-                                    result = unavailableFunctionResult(part.name, progressiveToolDisclosure),
+                                    result =
+                                        unavailableFunctionResult(
+                                            part.name,
+                                            progressiveToolDisclosure,
+                                            supportsImageGeneration,
+                                        ),
                                 ),
                             )
                             continue
@@ -386,7 +396,18 @@ class AgentOrchestrator
                                 unavailableFunctionResult(
                                     toolCall.functionId,
                                     progressiveToolDisclosure,
+                                    supportsImageGeneration,
                                 ),
+                        ),
+                    )
+                    continue
+                }
+                if (AgentInternalTools.isImageGenerationTool(matchingTool) && !supportsImageGeneration) {
+                    results.add(
+                        ToolOutput(
+                            functionId = toolCall.functionId,
+                            callId = toolCall.callId,
+                            result = unsupportedImageGenerationResult(),
                         ),
                     )
                     continue
@@ -545,7 +566,11 @@ class AgentOrchestrator
         private fun unavailableFunctionResult(
             name: String,
             progressiveToolDisclosure: Boolean,
+            supportsImageGeneration: Boolean,
         ): String {
+            if (!supportsImageGeneration && name.toShortFunctionName() == AgentInternalTools.GENERATE_IMAGE) {
+                return unsupportedImageGenerationResult()
+            }
             val hint =
                 if (progressiveToolDisclosure) {
                     " Call ${AgentInternalTools.EXPAND_TOOL_DESCRIPTION} and then " +
@@ -558,6 +583,14 @@ class AgentOrchestrator
                 put("error", "Function '$name' is not loaded.$hint")
             }.toString()
         }
+
+        private fun unsupportedImageGenerationResult(): String =
+            buildJsonObject {
+                put(
+                    "error",
+                    "Function '${AgentInternalTools.GENERATE_IMAGE}' is not supported by the current provider; it is only available with Gemini.",
+                )
+            }.toString()
 
         private fun AppFunctionMetadata.isToolDiscoveryTool(): Boolean = AgentInternalTools.isToolDiscoveryTool(this)
 

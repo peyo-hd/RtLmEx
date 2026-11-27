@@ -19,11 +19,15 @@ import androidx.room.TypeConverter
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Enum representing the supported LLM providers. */
 @Serializable
 enum class LlmProviderName(val displayName: String) {
     GEMINI("Gemini"),
+    LOCAL("Local"),
 }
 
 /** Represents an LLM model offered by a specific [LlmProviderName]. */
@@ -44,5 +48,11 @@ class LlmModelConverter {
     fun fromLlmModel(model: LlmModel): String = dbJson.encodeToString(model)
 
     @TypeConverter
-    fun toLlmModel(jsonString: String): LlmModel = dbJson.decodeFromString(jsonString)
+    fun toLlmModel(jsonString: String): LlmModel =
+        runCatching { dbJson.decodeFromString<LlmModel>(jsonString) }.getOrElse {
+            val modelName =
+                dbJson.parseToJsonElement(jsonString).jsonObject["modelName"]
+                    ?.jsonPrimitive?.contentOrNull.orEmpty()
+            LlmModel(LlmProviderName.LOCAL, modelName)
+        }
 }

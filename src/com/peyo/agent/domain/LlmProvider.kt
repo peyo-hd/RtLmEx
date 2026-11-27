@@ -29,6 +29,13 @@ interface LlmProvider {
         get() = null
 
     /**
+     * Whether this provider supports the internal `generateImage` tool. Defaults to false; only
+     * Gemini supports image generation.
+     */
+    val supportsImageGeneration: Boolean
+        get() = false
+
+    /**
      * Retrieves the list of available models from this LLM provider: the models that can run the
      * agent's chat with function calling, in display order. The order doesn't determine the default
      * model, which [resolveDefaultModel] picks.
