@@ -18,7 +18,6 @@ package com.peyo.agent.ui.screens.agentdemo
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.peyo.agent.BuildConfig
 import com.peyo.agent.MainActivity
 import com.peyo.agent.data.LlmModel
 import com.peyo.agent.data.LlmProviderName

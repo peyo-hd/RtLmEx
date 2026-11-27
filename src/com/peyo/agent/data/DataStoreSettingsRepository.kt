@@ -57,6 +57,7 @@ class DataStoreSettingsRepository
                 preferences[PreferencesKeys.SELECTED_PROVIDER]?.let { storedValue ->
                     when (storedValue.uppercase()) {
                         "GEMINI" -> LlmProviderName.GEMINI
+                        "LOCAL" -> LlmProviderName.LOCAL
                         else -> LlmProviderName.GEMINI
                     }
                 } ?: LlmProviderName.GEMINI

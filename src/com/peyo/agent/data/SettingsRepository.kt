@@ -16,7 +16,6 @@
 package com.peyo.agent.data
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 /** Repository to manage user settings like API keys and provider selection. */
 interface SettingsRepository {

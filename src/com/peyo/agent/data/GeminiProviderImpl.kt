@@ -61,6 +61,7 @@ class GeminiProviderImpl
         private val toolConverter: GeminiToolConverter,
     ) : LlmProvider {
         override val defaultModelName: String = DEFAULT_MODEL_NAME
+        override val supportsImageGeneration: Boolean = true
 
         override suspend fun getAvailableModels(): List<LlmModel> {
             val response: HttpResponse =
