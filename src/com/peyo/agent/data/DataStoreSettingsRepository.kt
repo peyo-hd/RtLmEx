@@ -59,6 +59,7 @@ class DataStoreSettingsRepository
                         "GEMINI" -> LlmProviderName.GEMINI
                         "LOCAL" -> LlmProviderName.LOCAL
                         "EDGE" -> LlmProviderName.EDGE
+                        "QNN" -> LlmProviderName.QNN
                         else -> LlmProviderName.GEMINI
                     }
                 } ?: LlmProviderName.GEMINI

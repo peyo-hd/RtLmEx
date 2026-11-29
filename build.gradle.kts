@@ -30,11 +30,17 @@ android {
             java.directories += "src"
             kotlin.directories += "src"
             res.directories += "res"
+            jniLibs.directories += "jniLibs"
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 

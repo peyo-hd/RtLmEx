@@ -29,6 +29,7 @@ enum class LlmProviderName(val displayName: String) {
     GEMINI("Gemini"),
     LOCAL("Local"),
     EDGE("Edge"),
+    QNN("QNN"),
 }
 
 /** Represents an LLM model offered by a specific [LlmProviderName]. */
