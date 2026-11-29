@@ -28,6 +28,7 @@ import kotlinx.serialization.json.jsonPrimitive
 enum class LlmProviderName(val displayName: String) {
     GEMINI("Gemini"),
     LOCAL("Local"),
+    EDGE("Edge"),
 }
 
 /** Represents an LLM model offered by a specific [LlmProviderName]. */

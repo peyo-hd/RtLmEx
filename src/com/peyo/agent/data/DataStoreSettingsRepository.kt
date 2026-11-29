@@ -58,6 +58,7 @@ class DataStoreSettingsRepository
                     when (storedValue.uppercase()) {
                         "GEMINI" -> LlmProviderName.GEMINI
                         "LOCAL" -> LlmProviderName.LOCAL
+                        "EDGE" -> LlmProviderName.EDGE
                         else -> LlmProviderName.GEMINI
                     }
                 } ?: LlmProviderName.GEMINI

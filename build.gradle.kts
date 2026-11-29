@@ -39,6 +39,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.litertlm.android)
     implementation(libs.androidx.appfunctions)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

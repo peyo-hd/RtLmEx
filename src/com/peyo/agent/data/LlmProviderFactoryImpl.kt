@@ -27,11 +27,13 @@ class LlmProviderFactoryImpl
     constructor(
         private val geminiProvider: GeminiProviderImpl,
         private val localProvider: LocalProviderImpl,
+        private val edgeProvider: EdgeProviderImpl,
     ) : LlmProviderFactory {
         override fun getProvider(name: LlmProviderName): LlmProvider {
             return when (name) {
                 LlmProviderName.GEMINI -> geminiProvider
                 LlmProviderName.LOCAL -> localProvider
+                LlmProviderName.EDGE -> edgeProvider
             }
         }
     }
