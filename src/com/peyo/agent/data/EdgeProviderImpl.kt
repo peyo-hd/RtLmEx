@@ -38,6 +38,7 @@ import com.peyo.agent.domain.LlmProvider
 import com.peyo.agent.domain.LlmResponse
 import com.peyo.agent.domain.LlmResponsePart
 import com.peyo.agent.domain.ToolOutput
+import com.peyo.agent.domain.ToolSearch
 import com.peyo.agent.domain.appfunction.findToolByName
 import com.peyo.agent.domain.appfunction.resolveToolName
 import com.peyo.agent.domain.appfunction.selectDistinctTools
@@ -127,6 +128,7 @@ class EdgeProviderImpl
             tools: List<AppFunctionMetadata>,
             modelName: String,
             serviceTier: ServiceTier,
+            toolSearch: ToolSearch?,
         ): LlmResponse =
             inferenceMutex.withLock {
                 withContext(Dispatchers.IO) {
@@ -148,7 +150,7 @@ class EdgeProviderImpl
                             resolvedModelName = resolvedModelName,
                             previousInteractionId = previousInteractionId,
                             input = input,
-                            tools = tools,
+                            tools = tools + toolSearch?.loadableTools.orEmpty(),
                         )
                     } catch (e: CancellationException) {
                         throw e

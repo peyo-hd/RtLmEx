@@ -23,6 +23,7 @@ import com.peyo.agent.domain.LlmProvider
 import com.peyo.agent.domain.LlmResponse
 import com.peyo.agent.domain.LlmResponsePart
 import com.peyo.agent.domain.ToolOutput
+import com.peyo.agent.domain.ToolSearch
 import com.peyo.agent.domain.appfunction.findToolByName
 import com.peyo.agent.domain.appfunction.resolveToolName
 import com.peyo.agent.domain.appfunction.selectDistinctTools
@@ -142,8 +143,10 @@ class LocalProviderImpl
             tools: List<AppFunctionMetadata>,
             modelName: String,
             serviceTier: ServiceTier,
+            toolSearch: ToolSearch?,
         ): LlmResponse {
-            val allowedTools = tools.filterNot(AgentInternalTools::isImageGenerationTool)
+            val allowedTools =
+                (tools + toolSearch?.loadableTools.orEmpty()).filterNot(AgentInternalTools::isImageGenerationTool)
             val convertedTools =
                 toolConverter
                     .selectDistinctTools(allowedTools)

@@ -478,6 +478,13 @@ class AgentInternalTools
             toolDiscoveryTools.buildTools(apps)
 
         /**
+         * Builds the tool search tool ([EXPAND_APP]) for the given external [apps], or returns null
+         * when there are none.
+         */
+        suspend fun buildToolSearchTool(apps: Map<AppFunctionPackageMetadata, List<AppFunctionMetadata>>): AppFunctionMetadata? =
+            toolDiscoveryTools.buildExpandAppTool(apps)
+
+        /**
          * Executes an internal agent tool identified by [function] using [parameters] and maps the
          * output into an [ExecuteAppFunctionResult].
          *
@@ -491,7 +498,7 @@ class AgentInternalTools
         ): ExecuteAppFunctionResult {
             return try {
                 when (function.id) {
-                    EXPAND_TOOL_DESCRIPTION, EXPAND_FUNCTION_DECLARATIONS ->
+                    EXPAND_TOOL_DESCRIPTION, EXPAND_FUNCTION_DECLARATIONS, EXPAND_APP ->
                         toolDiscoveryTools.execute(function, parameters, availableApps)
                     "getCurrentLocation" -> {
                         val location = getCurrentLocation()
@@ -621,12 +628,19 @@ class AgentInternalTools
             fun isImageGenerationTool(function: AppFunctionMetadata): Boolean =
                 function.packageName == INTERNAL_TOOL_PACKAGE && function.id == GENERATE_IMAGE
 
+            /**
+             * Progressive tool disclosure with the LLM provider's tool search: load an app's
+             * instructions and all of its functions.
+             */
+            const val EXPAND_APP = "expand_app"
+
             /** Returns whether [function] is one of the progressive tool disclosure tools. */
             fun isToolDiscoveryTool(function: AppFunctionMetadata): Boolean =
                 function.packageName == INTERNAL_TOOL_PACKAGE &&
                     (
                         function.id == EXPAND_TOOL_DESCRIPTION ||
-                            function.id == EXPAND_FUNCTION_DECLARATIONS
+                            function.id == EXPAND_FUNCTION_DECLARATIONS ||
+                            function.id == EXPAND_APP
                     )
         }
     }
