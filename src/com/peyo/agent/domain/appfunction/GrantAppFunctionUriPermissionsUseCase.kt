@@ -57,7 +57,7 @@ class GrantAppFunctionUriPermissionsUseCase
                     data = parameters,
                     name = parameter.name,
                     dataType = parameter.dataType,
-                    components = function.components,
+                    components = function.packageMetadata.components,
                 )
             }
         }
