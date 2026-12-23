@@ -22,6 +22,7 @@ import com.peyo.agent.data.AgentInternalTools
 import com.peyo.agent.data.SettingsRepository
 import com.peyo.agent.data.ToolDiscoveryTools
 import com.peyo.agent.data.db.entities.MessageAttachment
+import com.peyo.agent.data.db.entities.MessageAttachment.Companion.A2UI_MIME_TYPE
 import com.peyo.agent.data.db.entities.MessageEntity
 import com.peyo.agent.data.db.entities.MessageProcessingStatus
 import com.peyo.agent.data.db.entities.MessageRole
@@ -30,6 +31,7 @@ import com.peyo.agent.domain.appfunction.AppFunctionExceptionFormatter
 import com.peyo.agent.domain.appfunction.ConvertInputToAppFunctionDataUseCase
 import com.peyo.agent.domain.appfunction.ExecuteAppFunctionResult
 import com.peyo.agent.domain.appfunction.ExecuteAppFunctionUseCase
+import com.peyo.agent.domain.appfunction.ExtractA2uiResourcesUseCase
 import com.peyo.agent.domain.appfunction.GetAppFunctionsParams
 import com.peyo.agent.domain.appfunction.GetAppFunctionsUseCase
 import com.peyo.agent.domain.appfunction.LoadResultImagesUseCase
@@ -75,6 +77,7 @@ class AgentOrchestrator
         private val convertInputToAppFunctionDataUseCase: ConvertInputToAppFunctionDataUseCase,
         private val executeAppFunctionUseCase: ExecuteAppFunctionUseCase,
         private val loadResultImagesUseCase: LoadResultImagesUseCase,
+        private val extractA2uiResourcesUseCase: ExtractA2uiResourcesUseCase,
         private val savePendingIntentUseCase: SavePendingIntentUseCase,
     ) {
         private val _status = MutableStateFlow<AgentStatus>(AgentStatus.Idle)
@@ -388,6 +391,7 @@ class AgentOrchestrator
         ): ExecuteToolCallsResult {
             val results = mutableListOf<ToolOutput>()
             val attachments = mutableListOf<MessageAttachment>()
+            val surfaces = mutableListOf<MessageAttachment>()
             val exploredApps = mutableListOf<String>()
             val discoveredTools = mutableListOf<AppFunctionMetadata>()
             // The tool search tool and every function it can load, including those it loaded in
@@ -500,15 +504,17 @@ class AgentOrchestrator
                 ) {
                     is ExecuteAppFunctionResult.Data -> {
                         val resultImages = loadResultImagesUseCase(matchingTool, executionResult)
+                        val a2uiResources = extractA2uiResourcesUseCase(executionResult)
                         results.add(
                             ToolOutput(
                                 functionId = toolCall.functionId,
                                 callId = toolCall.callId,
-                                result = executionResult.formattedJson + resultImages.skipped.toNotes(),
+                                result = a2uiResources.resultForModel + resultImages.skipped.toNotes(),
                                 images = resultImages.images,
                             ),
                         )
                         executionResult.toAttachment()?.let(attachments::add)
+                        surfaces += a2uiResources.attachments
                     }
 
                     is ExecuteAppFunctionResult.ToolsDiscovered -> {
@@ -585,10 +591,12 @@ class AgentOrchestrator
             }
             // The reply shows only the images of the latest turn that produced any, not the
             // intermediate ones of an iterative flow (e.g. generate → inspect → generate again).
+            // It shows the A2UI surfaces of every turn, since each shows the result of a call.
             if (attachments.isNotEmpty()) {
-                capturedAttachments.clear()
+                capturedAttachments.retainAll { it.mimeType == A2UI_MIME_TYPE }
                 capturedAttachments += attachments
             }
+            capturedAttachments += surfaces
             return ExecuteToolCallsResult.Success(results)
         }
 

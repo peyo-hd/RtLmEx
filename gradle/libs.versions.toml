@@ -16,6 +16,7 @@ composeBom = "2024.11.00"
 appfunctions = "1.0.0"
 coreKtxVersion = "1.19.1"
 material3 = "1.5.0"
+a2ui="1.0.0-alpha02"
 roomKtx = "2.8.5"
 roomRuntime = "2.8.5"
 coil = "2.7.0"
@@ -39,6 +40,7 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material3-a2ui = { group = "androidx.compose.material3", name = "material3-a2ui", version.ref = "a2ui" }
 androidx-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomRuntime" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "roomKtx" }

@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.icu.text.ListFormatter
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -150,6 +151,9 @@ import com.peyo.agent.domain.AgentStatus
 import com.peyo.agent.domain.appfunction.AppInfo
 import com.peyo.agent.ui.screens.debugging.LazyExposedDropdownMenu
 import com.peyo.agent.ui.screens.main.StatusWarningDialog
+import com.peyo.agent.ui.theme.ApfAgentTheme
+import com.peyo.agent.ui.a2ui.A2uiSurfaces
+import com.peyo.agent.ui.a2ui.MessageA2ui
 import com.mikepenz.markdown.m3.Markdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -178,6 +182,7 @@ fun AgentDemoScreen(viewModel: AgentDemoViewModel = hiltViewModel()) {
             findOwner(LocalContext.currentValue)
         }
     val activity = LocalActivity.current
+    val context = LocalContext.current
 
     val assistantSettingsLauncher =
         rememberLauncherForActivityResult(
@@ -185,6 +190,19 @@ fun AgentDemoScreen(viewModel: AgentDemoViewModel = hiltViewModel()) {
         ) {
             viewModel.onEvent(AgentUiEvent.OnAssistantSettingsReturned)
         }
+
+    val unsupportedA2uiEvent = (uiState as? AgentUiState.Loaded)?.unsupportedA2uiEvent
+    LaunchedEffect(unsupportedA2uiEvent) {
+        if (unsupportedA2uiEvent != null) {
+            Toast
+                .makeText(
+                    context,
+                    context.getString(R.string.agent_demo_a2ui_event_not_supported, unsupportedA2uiEvent),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            viewModel.onEvent(AgentUiEvent.OnUnsupportedA2uiEventShown)
+        }
+    }
 
     val openAssistantSettings = {
         try {
@@ -475,6 +493,7 @@ fun AgentDemoLoadedScreen(
                                     message.pendingIntentId in uiState.activePendingActionIds,
                                 installedApps = uiState.installedApps,
                                 onConfirmAction = { onEvent(AgentUiEvent.OnConfirmAction(it)) },
+                                a2ui = uiState.a2uiByMessageId[message.messageId] ?: MessageA2ui(),
                             )
                         }
                     }
@@ -834,6 +853,7 @@ fun MessageBubble(
     isValidAction: Boolean,
     installedApps: List<AppInfo>,
     onConfirmAction: (String) -> Unit,
+    a2ui: MessageA2ui = MessageA2ui(),
 ) {
     val alignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start
     val isError = message.processingStatus == MessageProcessingStatus.FAILED
@@ -1023,6 +1043,13 @@ fun MessageBubble(
                         contentScale = ContentScale.Crop,
                     )
                 }
+            }
+            if (!a2ui.isEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                A2uiSurfaces(
+                    a2ui = a2ui,
+                    modifier = Modifier.fillMaxWidth(0.85f),
+                )
             }
         }
     }
