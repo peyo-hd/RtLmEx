@@ -15,7 +15,6 @@
  */
 package com.peyo.agent.ui.screens.agentdemo
 
-import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -33,6 +32,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,19 +49,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -75,6 +75,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -97,6 +98,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -314,9 +316,46 @@ fun AgentDemoLoadedScreen(
         remember(uiState.installedApps, chipTextColor) {
             InlineAppScopingVisualTransformation(uiState.installedApps, chipTextColor)
         }
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+
+    val latestMessageId = uiState.messages.lastOrNull()?.messageId
+    LaunchedEffect(latestMessageId, uiState.messages.size) {
+        if (uiState.messages.isNotEmpty()) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { keyEvent ->
+                    if (
+                        uiState.currentThread != null &&
+                        (keyEvent.key == Key.ChannelUp || keyEvent.key == Key.ChannelDown)
+                    ) {
+                        if (keyEvent.type == KeyEventType.KeyDown) {
+                            val viewportHeight = listState.layoutInfo.viewportSize.height
+                            val scrollDistance =
+                                if (viewportHeight > 0) {
+                                    viewportHeight * 0.7f
+                                } else {
+                                    with(density) { 200.dp.toPx() }
+                                }
+                            val delta =
+                                if (keyEvent.key == Key.ChannelUp) {
+                                    scrollDistance
+                                } else {
+                                    -scrollDistance
+                                }
+                            scope.launch { listState.animateScrollBy(delta) }
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                },
         containerColor = Color.Unspecified,
         topBar = {
             Row(
@@ -355,25 +394,12 @@ fun AgentDemoLoadedScreen(
                         contentDescription = stringResource(R.string.agent_demo_delete_thread),
                     )
                 }
-                val newThreadModel = uiState.newThreadModel
-                IconButton(
-                    onClick = {
-                        if (newThreadModel != null) {
-                            onEvent(AgentUiEvent.OnCreateThread(newThreadModel))
-                        }
-                    },
-                    enabled = newThreadModel != null,
-                    modifier = Modifier.padding(end = 8.dp),
-                ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Create Thread")
-                }
             }
         },
     ) { paddingValues ->
         Row(
             modifier =
                 Modifier
-                    .fillMaxSize()
                     .imePadding()
                     .padding(
                         top = paddingValues.calculateTopPadding(),
@@ -420,6 +446,7 @@ fun AgentDemoLoadedScreen(
                 } else {
                     // Messages List
                     LazyColumn(
+                        state = listState,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -490,7 +517,6 @@ fun AgentDemoLoadedScreen(
                         }
                     }
 
-                val density = LocalDensity.current
                 val popupPositionProvider =
                     remember(density) {
                         object : PopupPositionProvider {
@@ -520,62 +546,93 @@ fun AgentDemoLoadedScreen(
                         }
                     }
 
+                val focusManager = LocalFocusManager.current
+                val recognizer =
+                    speechRecognizer { recognizedText ->
+                        messageText =
+                            TextFieldValue(
+                                text = recognizedText,
+                                selection = TextRange(recognizedText.length),
+                            )
+                        if (selectedAppPackageName != null && appMentionRegex != null) {
+                            if (!appMentionRegex.containsMatchIn(recognizedText)) {
+                                selectedAppPackageName = null
+                            }
+                        }
+                        sendMessage()
+                    }
+
                 // Input area
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = messageText,
-                        onValueChange = { newValue ->
-                            messageText = newValue
-                            val currentText = newValue.text
-                            if (selectedAppPackageName != null && appMentionRegex != null) {
-                                if (!appMentionRegex.containsMatchIn(currentText)) {
-                                    selectedAppPackageName = null
-                                }
-                            }
-                        },
+                    Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp)
-                                .onPreviewKeyEvent { keyEvent ->
-                                    if (
-                                        (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
-                                        keyEvent.type == KeyEventType.KeyDown
-                                    ) {
-                                        sendMessage()
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                },
-                        enabled = isTextInputEnabled,
-                        shape = CircleShape,
-                        visualTransformation = visualTransformation,
-                        colors =
-                            OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = Color.Transparent,
-                            ),
-                        trailingIcon = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(end = 4.dp),
-                            ) {
-                                IconButton(
-                                    onClick = sendMessage,
-                                    enabled = isTextInputEnabled && messageText.text.isNotBlank(),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Send,
-                                        contentDescription =
-                                            stringResource(R.string.agent_demo_send),
+                                .padding(vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { recognizer.startListening() },
+                            colors =
+                                if (recognizer.isListening) {
+                                    IconButtonDefaults.iconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
+                                } else {
+                                    IconButtonDefaults.iconButtonColors()
+                                },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GraphicEq,
+                                contentDescription =
+                                    stringResource(R.string.agent_demo_send),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = messageText,
+                            onValueChange = { newValue ->
+                                messageText = newValue
+                                val currentText = newValue.text
+                                if (selectedAppPackageName != null && appMentionRegex != null) {
+                                    if (!appMentionRegex.containsMatchIn(currentText)) {
+                                        selectedAppPackageName = null
+                                    }
                                 }
-                            }
-                        },
-                    )
+                            },
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .onPreviewKeyEvent { keyEvent ->
+                                        when {
+                                            keyEvent.type != KeyEventType.KeyDown -> false
+                                            keyEvent.key == Key.Enter ||
+                                                keyEvent.key == Key.NumPadEnter -> {
+                                                sendMessage()
+                                                true
+                                            }
+
+                                            keyEvent.key == Key.DirectionLeft &&
+                                                messageText.selection.collapsed &&
+                                                messageText.selection.start == 0 -> {
+                                                focusManager.moveFocus(FocusDirection.Left)
+                                            }
+
+                                            else -> false
+                                        }
+                                    },
+                            enabled = isTextInputEnabled,
+                            shape = CircleShape,
+                            visualTransformation = visualTransformation,
+                            colors =
+                                OutlinedTextFieldDefaults.colors(
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = Color.Transparent,
+                                ),
+                        )
+                    }
 
                     if (showAutocomplete && filteredApps.isNotEmpty()) {
                         Popup(
@@ -657,18 +714,18 @@ fun ModelDropdown(
         remember(availableModels) {
             availableModels.groupBy { it.providerName }
         }
+    val setExpanded: (Boolean) -> Unit = { newExpanded ->
+        if (isModelSelectionEnabled) {
+            expanded = newExpanded
+            if (newExpanded) {
+                onDropdownExpand()
+            }
+        }
+    }
     ExposedDropdownMenuBox(
         modifier = modifier,
         expanded = expanded && isModelSelectionEnabled,
-        onExpandedChange = {
-            if (isModelSelectionEnabled) {
-                val nextExpanded = !expanded
-                expanded = nextExpanded
-                if (nextExpanded) {
-                    onDropdownExpand()
-                }
-            }
-        },
+        onExpandedChange = setExpanded,
     ) {
         Surface(
             modifier = Modifier.padding(bottom = 8.dp),
@@ -691,12 +748,12 @@ fun ModelDropdown(
                     Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .padding(start = 4.dp, end = 16.dp),
+                        .padding(
+                            start = 4.dp,
+                            end = if (isModelSelectionEnabled) 4.dp else 16.dp,
+                        ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onMenuClick) {
-                    Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
-                }
                 Row(
                     modifier =
                         Modifier
@@ -705,6 +762,9 @@ fun ModelDropdown(
                             .menuAnchor(
                                 ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                 enabled = isModelSelectionEnabled,
+                            )
+                            .padding(
+                                start = 12.dp
                             ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -722,8 +782,13 @@ fun ModelDropdown(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (isModelSelectionEnabled) {
-                        Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
+                }
+                if (isModelSelectionEnabled) {
+                    IconButton(onClick = { setExpanded(!expanded) }) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "Select Model",
+                        )
                     }
                 }
             }

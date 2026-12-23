@@ -66,7 +66,7 @@ fun LazyExposedDropdownMenu(
         Popup(
             popupPositionProvider = popupPositionProvider,
             onDismissRequest = onDismissRequest,
-            properties = PopupProperties(focusable = false),
+            properties = PopupProperties(focusable = true),
         ) {
             Surface(
                 modifier = modifier.padding(vertical = 8.dp).heightIn(max = 300.dp),

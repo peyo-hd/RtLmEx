@@ -403,8 +403,7 @@ class GeminiProviderImpl
             private val ALLOWED_MODELS =
                 setOf(
                     DEFAULT_MODEL_NAME,
-                    "gemini-3.5-flash-lite",
-                    "gemini-4-hydrogen",
+                    "gemini-4-helium",
                 )
 
             private const val KEY_MODEL = "model"
